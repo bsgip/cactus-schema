@@ -37,6 +37,7 @@ class InitRunRequest(FastAPICompatibleWizard):
     test_procedure_id: str | None = None  # Single test (for backwards compatibility only, use test_procedure_ids)
     test_procedure_ids: list[str] | None = None  # List of tests (playlist if >1)
     start_index: int | None = None  # 0-based index to start execution from (for playlists)
+    sandbox_yaml: str | None = None  # If set - this will be a sandbox run using this test - other fields must be None
 
 
 @dataclass
@@ -83,6 +84,7 @@ class RunResponse(FastAPICompatibleWizard):
     # The certificate this run was created with (inherited from the run group at creation). None if that certificate
     # has since been deleted.
     certificate_id: int | None = None
+    is_sandbox: bool = False  # If True - this is a "sandbox" run, not valid for compliance but supports sandbox actions
 
 
 @dataclass
@@ -343,3 +345,11 @@ class ComplianceRequestUpdateRequest(FastAPICompatibleWizard):
     software_client_name: str | None = None
     software_client_versions: str | None = None
     onsite_hardware_details: str | None = None
+
+
+@dataclass
+class RunTestProcedureResponse(FastAPICompatibleWizard):
+    """Details on the test procedure that underpins a specific run"""
+
+    test_procedure_id: str
+    yaml_definition: str

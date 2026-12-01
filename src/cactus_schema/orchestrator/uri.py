@@ -50,5 +50,11 @@ RunArtifactMultiple = "/run/artifact/multiple"
 RunProceed = "/run/{run_id}/proceed"
 RunPlaylistUpdate = "/run/{run_id}/playlist"
 RunPowerLimitChart = "/run/{run_id}/power_limit_chart"
+RunTestProcedure = "/run/{run_id}/test_procedure"
+
+
+SandboxActionSchema = "/sandbox/action_schema"
+SandboxActionList = "/sandbox/run/{run_id}/action"
+
 
 User = "/user"
