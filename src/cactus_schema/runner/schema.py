@@ -199,6 +199,7 @@ class RunnerStatus(JSONWizard):
     timeline: TimelineStatus | None = None  # Streaming timeline data snapshot
     end_device_metadata: EndDeviceMetadata | None = None  # Snapshot of current active end device (if any)
     timestamp_finished: datetime | None = None  # When did the test finish (None if it hasn't finished yet)
+    manual_action_history: list["ManualActionLog"] = field(default_factory=list)
 
 
 @dataclass
@@ -247,3 +248,47 @@ class RunRequest(JSONWizard):
     run_group: RunGroup
     test_config: TestConfig
     test_user: TestUser
+
+
+@dataclass
+class ManualAction(JSONWizard):
+    """A request to execute a named action with ID and with the specified parameters (see also
+    ActionSchema / ParameterSchema)"""
+
+    action_id: str
+    parameters: dict[str, str | int | float | datetime | list[int] | list[str] | list[float] | list[datetime]]
+
+
+@dataclass
+class ManualActionLog(JSONWizard):
+    """A log of an executed ManualAction"""
+
+    action: ManualAction
+    executed_at: datetime  # TZ aware
+    error: str | None  # If set - what error was logged
+
+
+class ParameterType(StrEnum):
+    """The various "basic" types that can be set in YAML for a parameter - geared towards UX implementation"""
+
+    String = auto()
+    Number = auto()
+    Boolean = auto()
+    DateTime = auto()  # TZ aware datetime
+
+
+@dataclass
+class ParameterSchema(JSONWizard):
+    """What kind of values can be used for an Action Parameter (and are they required)"""
+
+    parameter_type: ParameterType
+    is_mandatory: bool  # If true - a value MUST be submitted
+    is_list: bool  # If true - a list of values is expected
+
+
+@dataclass
+class ManualActionSchema(JSONWizard):
+    """A single available ManualAction (and its available Parameters by name) that can be executed"""
+
+    action_id: str
+    parameter_schema: dict[str, ParameterSchema]
