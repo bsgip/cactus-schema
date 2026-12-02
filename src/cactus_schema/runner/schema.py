@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, StrEnum, auto
 from http import HTTPMethod, HTTPStatus
+from typing import TYPE_CHECKING, Any
 
 from dataclass_wizard import JSONWizard
 
@@ -250,13 +251,25 @@ class RunRequest(JSONWizard):
     test_user: TestUser
 
 
+if TYPE_CHECKING:
+    ManualActionParameterValue = (
+        str | int | float | bool | datetime | list[str] | list[int] | list[float] | list[bool] | list[datetime]
+    )
+else:
+    # At runtime this is Any so that dataclass_wizard passes the parsed JSON value through as-is. Resolving it against
+    # the Union above would coerce values into the first "matching" type (eg bool fails, list[float] -> list[int])
+    # NOTE: datetime values serialise to ISO 8601 strings and will deserialise back as str (the ParameterSchema
+    # for the action defines whether that str should be interpreted as a datetime)
+    ManualActionParameterValue = Any
+
+
 @dataclass
 class ManualAction(JSONWizard):
     """A request to execute a named action with ID and with the specified parameters (see also
     ActionSchema / ParameterSchema)"""
 
     action_id: str
-    parameters: dict[str, str | int | float | datetime | list[int] | list[str] | list[float] | list[datetime]]
+    parameters: dict[str, ManualActionParameterValue]
 
 
 @dataclass
@@ -292,3 +305,48 @@ class ManualActionSchema(JSONWizard):
 
     action_id: str
     parameter_schema: dict[str, ParameterSchema]
+
+
+def _hydrate_datetime(name: str, value: object) -> datetime:
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str):
+        try:
+            dt = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError(f"Parameter '{name}' value {value!r} is not a valid ISO 8601 datetime.") from exc
+    else:
+        raise ValueError(f"Parameter '{name}' value {value!r} cannot be interpreted as a datetime.")
+
+    if dt.tzinfo is None:
+        raise ValueError(f"Parameter '{name}' value {value!r} must be timezone aware.")
+    return dt
+
+
+def hydrate_manual_action_parameters(
+    action: ManualAction, schema: ManualActionSchema
+) -> dict[str, ManualActionParameterValue]:
+    """Returns a copy of action.parameters with any ParameterType.DateTime parameters (as defined by schema) converted
+    from their (JSON serialised) ISO 8601 string form back into TZ aware datetime instances. All other parameters are
+    returned as is. action is NOT modified.
+
+    Raises ValueError if schema is for a different action or if a DateTime parameter can't be converted (invalid
+    string, TZ naive value or list / non list mismatch with ParameterSchema.is_list)"""
+    if action.action_id != schema.action_id:
+        raise ValueError(f"ManualAction '{action.action_id}' doesn't match ManualActionSchema '{schema.action_id}'.")
+
+    hydrated: dict[str, ManualActionParameterValue] = {}
+    for name, value in action.parameters.items():
+        parameter_schema = schema.parameter_schema.get(name, None)
+        if parameter_schema is None or parameter_schema.parameter_type != ParameterType.DateTime:
+            hydrated[name] = value
+        elif parameter_schema.is_list:
+            if not isinstance(value, list):
+                raise ValueError(f"Parameter '{name}' expected a list of datetimes but got {value!r}.")
+            hydrated[name] = [_hydrate_datetime(name, v) for v in value]
+        else:
+            if isinstance(value, list):
+                raise ValueError(f"Parameter '{name}' expected a single datetime but got {value!r}.")
+            hydrated[name] = _hydrate_datetime(name, value)
+
+    return hydrated
