@@ -35,7 +35,6 @@ from cactus_schema.runner.schema import (
     TimelineDataStreamEntry,
     TimelineStatus,
     WarningEntry,
-    hydrate_manual_action_parameters,
 )
 
 __all__ = [
@@ -72,5 +71,4 @@ __all__ = [
     "TimelineDataStreamEntry",
     "TimelineStatus",
     "WarningEntry",
-    "hydrate_manual_action_parameters",
 ]
